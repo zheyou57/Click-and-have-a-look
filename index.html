@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Merry Christmas, 小悦</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+
+    <style>
+        /* 页面基础样式 */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(ellipse at bottom, #0d1b2a 0%, #000000 100%); /* 更深邃的夜空 */
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            cursor: pointer; 
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        /* --- 全新的文字样式 --- */
+        #greeting-text {
+            position: absolute;
+            top: 10%; /* 稍微调高一点，给手写体更多空间 */
+            width: 100%;
+            text-align: center;
+            z-index: 100;
+            /* 使用新引入的节日手写字体 */
+            font-family: 'Great Vibes', cursive; 
+            /* 字体大小调大，手写体大一点更好看 */
+            font-size: 6rem; 
+            /* 文字本体颜色为暖白，作为发光的核心 */
+            color: #fffaf0; 
+            
+            /* 核心升级：多层次魔幻光效 */
+            text-shadow: 
+                0 0 5px  #fff,       /* 核心极亮白光 */
+                0 0 10px #fff,       /* 次级白光 */
+                0 0 20px #ffd700,    /* 内层金色光晕 */
+                0 0 40px #ffd700,    /* 外层金色光晕 */
+                0 0 60px #ff4500,    /* 外部暖橙色氛围光 */
+                0 0 90px #ff4500;    /* 最外部广阔的氛围光 */
+            
+            /* 使用新的闪烁动画 */
+            animation: textShimmer 2.5s ease-in-out infinite alternate;
+            pointer-events: none;
+            /* 防止文字换行 */
+            white-space: nowrap; 
+        }
+
+        /* 针对手机屏幕的字体大小调整 */
+        @media (max-width: 768px) {
+            #greeting-text {
+                font-size: 3.5rem;
+                top: 12%;
+            }
+        }
+
+        /* 新的文字闪烁动画：光晕流转和亮度变化 */
+        @keyframes textShimmer {
+            0% {
+                opacity: 0.9;
+                text-shadow: 
+                    0 0 5px  #fff, 0 0 10px #fff, 
+                    0 0 20px #ffd700, 0 0 40px #ffd700,
+                    0 0 50px #ff4500, 0 0 80px #ff4500;
+            }
+            100% {
+                opacity: 1;
+                /* 光晕范围稍微扩大，制造闪烁感 */
+                text-shadow: 
+                    0 0 10px #fff, 0 0 20px #fff, 
+                    0 0 30px #ffd700, 0 0 50px #ffd700,
+                    0 0 70px #ff4500, 0 0 110px #ff4500;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container">
+        <div id="greeting-text">Merry Christmas, 小悦</div>
+        <canvas id="main-canvas"></canvas>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('main-canvas');
+        const ctx = canvas.getContext('2d');
+        let w, h;
+        let centerX, centerY;
+        let isExploding = false;
+        let explosionTimeout;
+        let treeParticles = [];
+        let ambientParticles = [];
+
+        function resize() {
+            w = canvas.width = window.innerWidth;
+            h = canvas.height = window.innerHeight;
+            centerX = w / 2;
+            centerY = h * 0.6; 
+        }
+
+        class Particle {
+            constructor(x, y, type) {
+                this.tx = x; this.ty = y;
+                this.x = x; this.y = y;
+                this.vx = 0; this.vy = 0;
+                this.type = type;
+                this.alpha = 1;
+                
+                if (type === 'star') {
+                    this.size = Math.random() * 5 + 6;
+                    this.color = '#fff700';
+                    this.glowColor = '#fff700';
+                } else if (type === 'light') {
+                    this.size = Math.random() * 3 + 2;
+                    const colors = ['#ff0000', '#ffaf00', '#00f7ff', '#ff3399'];
+                    this.color = colors[Math.floor(Math.random() * colors.length)];
+                    this.glowColor = this.color;
+                } else if (type === 'leaf') {
+                    this.size = Math.random() * 2 + 1;
+                    const greens = ['#0c6b36', '#138f4a', '#27a844', '#63c74d'];
+                    this.color = greens[Math.floor(Math.random() * greens.length)];
+                    this.glowColor = '#138f4a';
+                    this.alpha = 0.8;
+                } else if (type === 'ambient') {
+                    this.x = Math.random() * w;
+                    this.y = Math.random() * h;
+                    this.tx = this.x; this.ty = this.y;
+                    this.size = Math.random() * 30 + 10;
+                    this.color = '#138f4a';
+                    this.glowColor = '#eac100';
+                    this.alpha = Math.random() * 0.08 + 0.02;
+                    this.vx = (Math.random() - 0.5) * 0.5;
+                    this.vy = (Math.random() - 0.5) * 0.5;
+                }
+            }
+
+            update() {
+                if (this.type === 'ambient') {
+                    this.x += this.vx; this.y += this.vy;
+                    if (this.x < -50) this.x = w + 50;
+                    if (this.x > w + 50) this.x = -50;
+                    if (this.y < -50) this.y = h + 50;
+                    if (this.y > h + 50) this.y = -50;
+                    return;
+                }
+                if (isExploding) {
+                    this.x += this.vx; this.y += this.vy;
+                    this.vx *= 0.98; this.vy *= 0.98;
+                } else {
+                    const dx = this.tx - this.x;
+                    const dy = this.ty - this.y;
+                    this.x += dx * 0.08; 
+                    this.y += dy * 0.08;
+                    this.x += (Math.random() - 0.5) * 0.5;
+                    this.y += (Math.random() - 0.5) * 0.5;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.alpha;
+                if (this.type !== 'leaf') {
+                    ctx.shadowBlur = (this.type === 'star' ? 30 : (this.type === 'ambient' ? 40 : 15));
+                    ctx.shadowColor = this.glowColor;
+                    if (this.type === 'ambient') ctx.globalCompositeOperation = 'lighter';
+                } else {
+                    ctx.shadowBlur = 2; ctx.shadowColor = this.glowColor;
+                }
+                ctx.fill();
+                ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+            }
+        }
+
+        function createTree() {
+            treeParticles = [];
+            const treeHeight = Math.min(h * 0.7, 500);
+            const maxRadius = treeHeight * 0.4;
+            const layers = 50;
+            treeParticles.push(new Particle(centerX, centerY - treeHeight / 2 - 10, 'star'));
+            for (let i = 0; i < layers; i++) {
+                let p = i / (layers - 1);
+                let currentY = centerY - treeHeight / 2 + p * treeHeight;
+                let currentRadius = p * maxRadius;
+                let count = 10 + p * 60; 
+                for (let j = 0; j < count; j++) {
+                    let angle = (j / count) * Math.PI * 2 + p * Math.PI * 10; 
+                    let r = currentRadius * (0.8 + Math.random() * 0.2);
+                    let x = centerX + Math.cos(angle) * r;
+                    let y = currentY + (Math.random() - 0.5) * 10;
+                    let type = Math.random() < 0.2 ? 'light' : 'leaf';
+                    treeParticles.push(new Particle(x, y, type));
+                }
+            }
+        }
+
+        function createAmbient() {
+            ambientParticles = [];
+            for(let i = 0; i < 30; i++) { ambientParticles.push(new Particle(0,0, 'ambient')); }
+        }
+
+        function explodeTree(e) {
+            if (isExploding) return;
+            isExploding = true;
+            clearTimeout(explosionTimeout);
+            let clickX = e.clientX; let clickY = e.clientY;
+            treeParticles.forEach(p => {
+                let dx = p.x - clickX; let dy = p.y - clickY;
+                let distance = Math.sqrt(dx * dx + dy * dy) || 1;
+                let force = Math.random() * 15 + 5;
+                p.vx = (dx / distance) * force;
+                p.vy = (dy / distance) * force;
+            });
+            explosionTimeout = setTimeout(() => { isExploding = false; }, 1500);
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, w, h);
+            ambientParticles.forEach(p => { p.update(); p.draw(); });
+            treeParticles.forEach(p => { p.update(); p.draw(); });
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', () => { resize(); createTree(); createAmbient(); });
+        document.getElementById('canvas-container').addEventListener('click', explodeTree);
+        document.getElementById('canvas-container').addEventListener('touchstart', (e) => { explodeTree(e.touches[0]); });
+
+        resize(); createTree(); createAmbient(); animate();
+    </script>
+</body>
+</html>
